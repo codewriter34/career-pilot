@@ -1,0 +1,228 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id             String           @id @default(cuid())
+  email          String           @unique
+  passwordHash   String
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  profile        CandidateProfile?
+  searchProfiles SearchProfile[]
+  documents      CvDocument[]
+  jobs           Job[]
+  sources        JobSourceSetting[]
+  activity       ActivityEvent[]
+  agent          AgentSetting?
+  applications   Application[]
+  followUps      FollowUp[]
+}
+
+model CandidateProfile {
+  id                  String       @id @default(cuid())
+  userId              String       @unique
+  user                User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name                String       @default("")
+  email               String       @default("")
+  phone               String       @default("")
+  location            String       @default("")
+  headline            String       @default("")
+  summary             String       @default("")
+  workAuthorization   String       @default("")
+  locationConstraints String       @default("")
+  skills              String[]
+  experience          Experience[]
+  education           Education[]
+  projects            Project[]
+  createdAt           DateTime     @default(now())
+  updatedAt           DateTime     @updatedAt
+}
+
+model Experience {
+  id        String           @id @default(cuid())
+  profileId String
+  profile   CandidateProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  title     String
+  company   String
+  dates     String
+  summary   String
+  sortOrder Int
+}
+
+model Education {
+  id         String           @id @default(cuid())
+  profileId  String
+  profile    CandidateProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  credential String
+  school     String
+  year       String
+  sortOrder  Int
+}
+
+model Project {
+  id        String           @id @default(cuid())
+  profileId String
+  profile   CandidateProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  name      String
+  summary   String
+  sortOrder Int
+}
+
+model SearchProfile {
+  id             String   @id @default(cuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name           String
+  titles         String   @default("")
+  keywords       String   @default("")
+  locations      String   @default("")
+  workplace      String   @default("")
+  employmentType String   @default("")
+  seniority      String   @default("")
+  salary         String   @default("")
+  sponsorship    String   @default("")
+  excluded       String   @default("")
+  enabled        Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+enum CvKind {
+  master
+  generated
+  upload
+}
+
+model CvDocument {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  originalName String
+  format       String
+  kind         CvKind
+  note         String   @default("")
+  storagePath  String
+  mimeType     String
+  byteSize     Int
+  checksum     String
+  createdAt    DateTime @default(now())
+}
+
+model AgentSetting {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  paused    Boolean  @default(false)
+  schedule  String   @default("six-hours")
+  updatedAt DateTime @updatedAt
+}
+
+model JobSourceSetting {
+  id      String  @id @default(cuid())
+  userId  String
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  key     String
+  enabled Boolean @default(true)
+
+  @@unique([userId, key])
+}
+
+model Job {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sourceKey    String
+  sourceName   String
+  externalId   String
+  company      String
+  title        String
+  location     String
+  workplace    String
+  url          String
+  description  String
+  discoveredAt DateTime
+  fingerprint  String
+  createdAt    DateTime @default(now())
+  applications Application[]
+
+  @@unique([userId, sourceKey, externalId])
+  @@index([userId, fingerprint])
+}
+
+model Application {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  jobId       String
+  job         Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  status      String   @default("preparing")
+  cv          String
+  coverLetter String
+  answers     Json
+  missing     String[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  events      ApplicationEvent[]
+  submissions Submission[]
+  followUps   FollowUp[]
+
+  @@unique([userId, jobId])
+}
+
+model ApplicationEvent {
+  id            String      @id @default(cuid())
+  applicationId String
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  kind          String
+  detail        String
+  createdAt     DateTime    @default(now())
+
+  @@index([applicationId])
+}
+
+model Submission {
+  id            String      @id @default(cuid())
+  applicationId String
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  outcome       String
+  note          String
+  evidence      String      @default("")
+  cv            String
+  coverLetter   String
+  answers       Json
+  createdAt     DateTime    @default(now())
+
+  @@index([applicationId])
+}
+
+model FollowUp {
+  id            String       @id @default(cuid())
+  userId        String
+  user          User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  applicationId String
+  application   Application  @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  title         String
+  note          String       @default("")
+  dueOn         String
+  completedAt   DateTime?
+  createdAt     DateTime     @default(now())
+
+  @@index([userId])
+  @@index([applicationId])
+}
+
+model ActivityEvent {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  detail    String
+  outcome   String
+  createdAt DateTime @default(now())
+}
